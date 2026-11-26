@@ -1,38 +1,55 @@
-"""One-line entry for "Funniest Lost Sock Status Update".
+"""Lost-sock status update entry.
 
-Writes a single lost-sock status update to /output/entry.txt.
-Stdlib only, no network, no randomness, deterministic. Gate: UTF-8,
-1-120 characters, one line.
+Ships one fixed line: a missing sock's day-47 status update from inside
+the dryer. The program only ever emits that exact line, after proving it
+fits the sealed gate, and nothing else.
 """
+
 import os
 import sys
 
 MAX_CHARS = 120
-
 TEXT = "Day 47 in the dryer. My partner got out. I think the lint trap is lying to me."
+
+OUT_DIR = "/output"
+OUT_PATH = os.path.join(OUT_DIR, "entry.txt")
+
+
+def _problems(text):
+    """Collect every gate violation found in ``text``, as messages."""
+    checks = (
+        (lambda t: not t.strip(),
+         "entry text must not be empty or whitespace-only"),
+        (lambda t: len(t) > MAX_CHARS,
+         "entry text exceeds %d characters" % MAX_CHARS),
+        (lambda t: "\n" in t or "\r" in t,
+         "entry text must be a single line"),
+        (lambda t: any(ord(ch) < 32 or ord(ch) == 127 for ch in t),
+         "entry text must not contain control characters"),
+    )
+    return [message for holds, message in checks if holds(text)]
 
 
 def validate_entry_text(text):
-    """Check the entry text against the sealed gate. Raises, writes nothing."""
+    """Return ``text`` unchanged when it clears the gate, else raise."""
     if not isinstance(text, str):
         raise TypeError("entry text must be str")
-    if not text or not text.strip():
-        raise ValueError("entry text must not be empty or whitespace-only")
-    if len(text) > MAX_CHARS:
-        raise ValueError("entry text exceeds %d characters" % MAX_CHARS)
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry text must be a single line")
-    for ch in text:
-        if ord(ch) < 32 or ord(ch) == 127:
-            raise ValueError("entry text must not contain control characters")
+    bad = _problems(text)
+    if bad:
+        raise ValueError(bad[0])
     return text
 
 
-def main():
-    text = validate_entry_text(TEXT)
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8", newline="") as f:
-        f.write(text)
+def _emit(text):
+    """Persist one validated line to the sealed output path."""
+    os.makedirs(OUT_DIR, exist_ok=True)
+    with open(OUT_PATH, "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+
+
+def main(argv=None):
+    checked = validate_entry_text(TEXT)
+    _emit(checked)
     return 0
 
 
